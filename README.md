@@ -23,4 +23,4 @@ Open http://localhost:3000. Restart after changing `.env.local`.
 
 ## 3. Put it online
 
-Deploy to any Next.js host, such as Vercel, and add `GOOGLE_SCRIPT_URL` to its environment variables.
+Deploy to any Next.js host, such as Vercel, and add `GOOGLE_SCRIPT_URL` to its environment variables. The live address is https://invitation.desalegnambaw.com; it is used for the link preview image and needs no setting. To use a different address, set `SITE_URL` on the host.
