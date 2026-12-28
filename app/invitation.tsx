@@ -10,6 +10,20 @@ const INK = "#0f3d37";
 // Where the name sits, in the card's own units: each page half is 360 x 504 points.
 const NAME = { x: 124, y: 52, maxWidth: 190, size: 15 };
 
+// Clickable areas on the back of the card, in % of the panel. Used on the page and in the PDF.
+const LINKS = [
+  {
+    url: "https://drive.google.com/file/d/1OpTDzTibCLjquJMYWvPxnkvZ4oMLd3-1/view",
+    label: "Open the author's brochure",
+    box: { left: 43.3, top: 32.1, width: 26.7, height: 19.1 },
+  },
+  {
+    url: "https://www.desalegnambaw.com/",
+    label: "Open www.desalegnambaw.com",
+    box: { left: 34, top: 62.5, width: 46, height: 6 },
+  },
+];
+
 const fontFamily = () => getComputedStyle(document.body).fontFamily;
 
 /** Shrinks long names so they always stay on the line. */
@@ -23,7 +37,7 @@ async function fitName(name: string) {
 
 /** The original PDF card with the guest's name placed on its line. */
 async function makePdf(name: string) {
-  const [{ PDFDocument }, original, size] = await Promise.all([
+  const [{ PDFDocument, PDFName, PDFString }, original, size] = await Promise.all([
     import("pdf-lib"),
     fetch("/card/invitation.pdf").then((r) => {
       if (!r.ok) throw new Error("Card not found");
@@ -53,13 +67,37 @@ async function makePdf(name: string) {
     width: box.width,
     height: box.height,
   });
+
+  // The QR code and web address are pictures in the PDF, so add clickable links over them.
+  // The back of the card is the left half (360 x 504) of the first page; PDF y counts from the bottom.
+  const back = pdf.getPage(0);
+  const annots = LINKS.map(({ url, box: b }) => {
+    const x = (b.left / 100) * 360;
+    const top = (b.top / 100) * 504;
+    const w = (b.width / 100) * 360;
+    const h = (b.height / 100) * 504;
+    const y = back.getHeight() - top - h;
+    return pdf.context.register(
+      pdf.context.obj({
+        Type: "Annot",
+        Subtype: "Link",
+        Rect: [x, y, x + w, y + h],
+        Border: [0, 0, 0],
+        A: { Type: "Action", S: "URI", URI: PDFString.of(url) },
+      }),
+    );
+  });
+  back.node.set(PDFName.of("Annots"), pdf.context.obj(annots));
+
   return new Blob([(await pdf.save()) as BlobPart], { type: "application/pdf" });
 }
 
 async function downloadPdf(guest: Reply) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(await makePdf(guest.name));
-  a.download = "Book-Launch-Invitation.pdf";
+  // e.g. "Invitation Card - Maedot Metsihet.pdf"; characters that files cannot hold are dropped.
+  const safeName = guest.name.replace(/[\\/:*?"<>|]/g, "").trim();
+  a.download = `Invitation Card - ${safeName || "Guest"}.pdf`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   // Marks "Downloaded" in the sheet; the guest already has the card if this fails.
@@ -194,8 +232,17 @@ export default function Invitation() {
       <main className={open ? "behind" : ""} inert={open}>
         <section className="spread outside">
           <Panel name="back" alt="Scan for the author's brochure. www.desalegnambaw.com">
-            <a className="hit qr" href="https://drive.google.com/file/d/1OpTDzTibCLjquJMYWvPxnkvZ4oMLd3-1/view" target="_blank" rel="noreferrer" aria-label="Open the author's brochure" />
-            <a className="hit site" href="https://www.desalegnambaw.com/" target="_blank" rel="noreferrer" aria-label="Open www.desalegnambaw.com" />
+            {LINKS.map(({ url, label, box: b }) => (
+              <a
+                key={url}
+                className="hit"
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={label}
+                style={{ left: `${b.left}%`, top: `${b.top}%`, width: `${b.width}%`, height: `${b.height}%` }}
+              />
+            ))}
           </Panel>
           <Panel name="cover" alt="የመጻሕፍት ምረቃ የጥሪ ካርድ. Invitation. Three books, one author, one launch." />
         </section>

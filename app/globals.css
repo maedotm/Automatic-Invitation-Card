@@ -39,9 +39,6 @@ main.behind { filter: blur(5px); }
 .panel img { display: block; width: 100%; height: auto; }
 .names { position: absolute; inset: 0; width: 100%; height: 100%; font-weight: 600; pointer-events: none; }
 .hit { position: absolute; }
-.hit.qr { left: 43.3%; top: 32.1%; width: 26.7%; height: 19.1%; }
-.hit.site { left: 34%; top: 62.5%; width: 46%; height: 6%; }
-
 /* After replying */
 .after { text-align: center; }
 .after p span { display: block; }
