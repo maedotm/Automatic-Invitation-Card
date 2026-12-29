@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import qrcode from "qrcode-generator";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 type Reply = { id: string; name: string; coming: boolean; downloaded?: boolean };
 
@@ -10,12 +11,16 @@ const INK = "#0f3d37";
 // Where the name sits, in the card's own units: each page half is 360 x 504 points.
 const NAME = { x: 124, y: 52, maxWidth: 190, size: 15 };
 
+// The small QR code holding the guest's name, bottom left of the same page half, in line with the text above.
+const NAME_QR = { x: 42, y: 464, size: 30 };
+
 // Clickable areas on the back of the card, in % of the panel. Used on the page and in the PDF.
 const LINKS = [
   {
-    url: "https://drive.google.com/file/d/1OpTDzTibCLjquJMYWvPxnkvZ4oMLd3-1/view",
-    label: "Open the author's brochure",
-    box: { left: 43.3, top: 32.1, width: 26.7, height: 19.1 },
+    // The same address the printed QR code holds.
+    url: "https://www.desalegnambaw.com/",
+    label: "Open the QR code's link",
+    box: { left: 40.7, top: 28.5, width: 31.8, height: 22.6 },
   },
   {
     url: "https://www.desalegnambaw.com/",
@@ -35,9 +40,29 @@ async function fitName(name: string) {
   return Math.min(NAME.size, (NAME.maxWidth * 100) / ctx.measureText(name).width);
 }
 
-/** The original PDF card with the guest's name placed on its line. */
+/** The guest's name as a QR code: an SVG path of dark squares on a grid of `count` x `count`. */
+function nameQr(name: string) {
+  const qr = qrcode(0, "L"); // smallest code that fits, so its squares stay as large as possible
+  // One character per UTF-8 byte, so Amharic names scan correctly.
+  qr.addData(String.fromCharCode(...new TextEncoder().encode(name)), "Byte");
+  qr.make();
+  const count = qr.getModuleCount();
+  let path = "";
+  for (let row = 0; row < count; row++) {
+    for (let col = 0; col < count; col++) {
+      if (!qr.isDark(row, col)) continue;
+      const start = col;
+      while (col + 1 < count && qr.isDark(row, col + 1)) col++;
+      const width = col + 1 - start;
+      path += `M${start} ${row}h${width}v1h-${width}z`;
+    }
+  }
+  return { path, count };
+}
+
+/** The original PDF card with the guest's name placed on its line and in a small QR code. */
 async function makePdf(name: string) {
-  const [{ PDFDocument, PDFName, PDFString }, original, size] = await Promise.all([
+  const [{ PDFDocument, PDFName, PDFString, rgb }, original, size] = await Promise.all([
     import("pdf-lib"),
     fetch("/card/invitation.pdf").then((r) => {
       if (!r.ok) throw new Error("Card not found");
@@ -66,6 +91,14 @@ async function makePdf(name: string) {
     y: page.getHeight() - NAME.y - (box.height - box.baseline),
     width: box.width,
     height: box.height,
+  });
+
+  const qr = nameQr(name);
+  page.drawSvgPath(qr.path, {
+    x: 360 + NAME_QR.x,
+    y: page.getHeight() - NAME_QR.y,
+    scale: NAME_QR.size / qr.count,
+    color: rgb(0x0f / 255, 0x3d / 255, 0x37 / 255), // INK
   });
 
   // The QR code and web address are pictures in the PDF, so add clickable links over them.
@@ -131,6 +164,7 @@ export default function Invitation() {
   const [downloading, setDownloading] = useState(false);
   const inside = useRef<HTMLElement>(null);
   const firstField = useRef<HTMLInputElement>(null);
+  const guestQr = useMemo(() => (reply?.coming ? nameQr(reply.name) : null), [reply]);
 
   // A guest who already replied on this device goes straight to their card.
   useEffect(() => {
@@ -234,7 +268,7 @@ export default function Invitation() {
           <Panel name="back" alt="Scan for the author's brochure. www.desalegnambaw.com">
             {LINKS.map(({ url, label, box: b }) => (
               <a
-                key={url}
+                key={label}
                 className="hit"
                 href={url}
                 target="_blank"
@@ -255,6 +289,14 @@ export default function Invitation() {
                 <text x={NAME.x} y={NAME.y} fontSize={size} fill={INK}>
                   {reply.name}
                 </text>
+              )}
+              {guestQr && (
+                <path
+                  d={guestQr.path}
+                  fill={INK}
+                  shapeRendering="crispEdges"
+                  transform={`translate(${NAME_QR.x} ${NAME_QR.y}) scale(${NAME_QR.size / guestQr.count})`}
+                />
               )}
             </svg>
           </Panel>

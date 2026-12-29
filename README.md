@@ -1,6 +1,6 @@
 # Book launch invitation
 
-Guests open the link, write their name, choose "I'm coming" or "I'm not coming" (the buttons appear once a name is written), and guests who are coming get the card with their name on it, on screen and as a PDF. Replies are saved to a Google Sheet.
+Guests open the link, write their name, choose "I'm coming" or "I'm not coming" (the buttons appear once a name is written), and guests who are coming get the card with their name on it (on the line and in a small QR code), on screen and as a PDF. Replies are saved to a Google Sheet.
 
 ## 1. Connect the Google Sheet
 
