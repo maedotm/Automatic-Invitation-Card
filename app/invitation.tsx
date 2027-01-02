@@ -2,6 +2,7 @@
 
 import qrcode from "qrcode-generator";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { newId } from "./lib/new-id";
 
 type Reply = { id: string; name: string; coming: boolean; downloaded?: boolean };
 
@@ -64,9 +65,11 @@ function nameQr(name: string) {
 async function makePdf(name: string) {
   const [{ PDFDocument, PDFName, PDFString, rgb }, original, size] = await Promise.all([
     import("pdf-lib"),
-    fetch("/card/invitation.pdf").then((r) => {
-      if (!r.ok) throw new Error("Card not found");
-      return r.arrayBuffer();
+    // The blank card as base64 text. Download managers such as IDM seize anything that looks like a PDF,
+    // which left the guest with a card without their name.
+    fetch("/card/invitation.txt").then((r) => {
+      if (r.status !== 200) throw new Error("Card not found");
+      return r.text();
     }),
     fitName(name),
   ]);
@@ -402,11 +405,4 @@ export default function Invitation() {
       )}
     </>
   );
-}
-
-// crypto.randomUUID only exists on https and localhost; this also works on a phone over Wi-Fi.
-function newId() {
-  const b = crypto.getRandomValues(new Uint8Array(16));
-  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
